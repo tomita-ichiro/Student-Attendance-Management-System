@@ -1,65 +1,48 @@
 <?php
-require 'db_config.php';
+require_once 'db_config.php';
+session_start();
+if (empty($_SESSION['AdminID'])) {
+    header('Location: login.php');
+    exit();
+}
 
-// Validate subjectID from GET parameter
 if (!isset($_GET['SUBJECT_ID']) || empty($_GET['SUBJECT_ID'])) {
-    die("Error: SUBJECT_ID is required.");
+    die('Error: SUBJECT_ID is required.');
 }
 
-$subjectID = intval($_GET['SUBJECT_ID']); // Sanitize input
+$subjectID = (int) $_GET['SUBJECT_ID'];
 
-// SQL query to fetch subject details
-$sql = "SELECT * FROM SUBJECTS WHERE SUBJECT_ID = :subjectID";
-$stmt = oci_parse($conn, $sql);
-oci_bind_by_name($stmt, ":subjectID", $subjectID);
-oci_execute($stmt);
+$stmt = $pdo->prepare('SELECT * FROM SUBJECTS WHERE SUBJECT_ID = :subjectID');
+$stmt->execute([':subjectID' => $subjectID]);
+$subjectDetails = $stmt->fetch();
 
-// Fetch subject details for display
-$subjectDetails = oci_fetch_assoc($stmt);
-
-// Check if subject exists
 if (!$subjectDetails) {
-    die("Subject not found.");
+    die('Subject not found.');
 }
 
-// Update subject details if the form is submitted
-if ($_SERVER['REQUEST_METHOD'] == 'POST') {
-    // Retrieve updated values from the form
-    $subject_name = $_POST['subject_name'];
-    $subject_description = $_POST['subject_description'];
-    $subject_LOC = $_POST['subject_LOC'];
-    $subject_difficulty = $_POST['subject_difficulty'];
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $updateStmt = $pdo->prepare(
+        'UPDATE SUBJECTS
+         SET SUBJECT_NAME = :subject_name,
+             SUBJECT_DESCRIPTION = :subject_description,
+             SUBJECT_LISTOFCONTENT = :subject_LOC,
+             SUBJECT_DIFFICULTY = :subject_difficulty
+         WHERE SUBJECT_ID = :subjectID'
+    );
+    $updateStmt->execute([
+        ':subject_name' => trim((string) $_POST['subject_name']),
+        ':subject_description' => trim((string) $_POST['subject_description']),
+        ':subject_LOC' => trim((string) $_POST['subject_LOC']),
+        ':subject_difficulty' => trim((string) $_POST['subject_difficulty']),
+        ':subjectID' => $subjectID,
+    ]);
 
-    // SQL query to update subject details
-    $updateQuery = "
-        UPDATE SUBJECTS 
-        SET 
-            SUBJECT_NAME = :subject_name,
-            SUBJECT_DESCRIPTION = :subject_description,
-            SUBJECT_LISTOFCONTENT = :subject_LOC,
-            SUBJECT_DIFFICULTY = :subject_difficulty
-        WHERE SUBJECT_ID = :subjectID";
-
-    // Prepare and execute the update statement
-    $updateStmt = oci_parse($conn, $updateQuery);
-    oci_bind_by_name($updateStmt, ":subject_name", $subject_name);
-    oci_bind_by_name($updateStmt, ":subject_description", $subject_description);
-    oci_bind_by_name($updateStmt, ":subject_LOC", $subject_LOC);
-    oci_bind_by_name($updateStmt, ":subject_difficulty", $subject_difficulty);
-    oci_bind_by_name($updateStmt, ":subjectID", $subjectID);
-
-    if (oci_execute($updateStmt)) {
-        echo "<script>
-                alert('Subject details updated successfully!');
-                window.location.href = 'admin-subject-register.php'; // Redirect after successful update
-              </script>";
-    } else {
-        echo "<script>alert('Error updating subject details.');</script>";
-    }
-
-    oci_free_statement($updateStmt);
+    echo "<script>
+            alert('Subject details updated successfully!');
+            window.location.href = 'admin-subject-register.php';
+          </script>";
+    exit;
 }
-oci_free_statement($stmt);
 ?>
 
 <!DOCTYPE html>
@@ -116,6 +99,4 @@ oci_free_statement($stmt);
 </body>
 </html>
 
-<?php
-oci_close($conn);
-?>
+

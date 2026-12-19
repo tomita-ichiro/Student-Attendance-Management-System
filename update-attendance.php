@@ -1,50 +1,51 @@
 <?php
-require 'db_config.php'; // Database connection
+declare(strict_types=1);
 
-// Ensure the user is logged in (optional)
+require_once 'db_config.php';
 session_start();
-if (!isset($_SESSION['studentID'])) {
-    die("Access denied. Please log in.");
+
+header('Content-Type: application/json; charset=utf-8');
+
+if (empty($_SESSION['studentID'])) {
+    http_response_code(401);
+    echo json_encode(['status' => 'error', 'message' => 'Access denied. Please log in.']);
+    exit();
 }
 
-$studentID = $_SESSION['studentID'];
+$studentID = (int) $_SESSION['studentID'];
+$inputData = json_decode((string) file_get_contents('php://input'), true);
+$classID = isset($inputData['classID']) ? (int) $inputData['classID'] : 0;
+$attendanceID = isset($inputData['attendanceID']) ? (int) $inputData['attendanceID'] : 0;
 
-// Get the JSON input from the client
-$inputData = json_decode(file_get_contents('php://input'), true);
-$studentIDToUpdate = $inputData['studentID'];
-$classIDToUpdate = $inputData['classID'];
-
-// Check if parameters are provided
-if (!$studentIDToUpdate || !$classIDToUpdate) {
-    echo json_encode(['status' => 'error', 'message' => 'Missing parameters']);
-    exit;
+if ($classID <= 0) {
+    http_response_code(422);
+    echo json_encode(['status' => 'error', 'message' => 'Missing classID parameter.']);
+    exit();
 }
 
-// Oracle Database connection
-$conn = oci_connect($username, $password, $servername);
-if (!$conn) {
-    $e = oci_error();
-    echo json_encode(['status' => 'error', 'message' => 'Oracle Connection failed: ' . $e['message']]);
-    exit;
-}
-
-// SQL query to update the attendance
-$sql = "UPDATE ATTENDANCE SET ATTENDED = 'Y' 
-        WHERE STUDENT_ID = :studentID AND CLASS_ID = :classID AND ATTENDED = 'N'";
-
-// Prepare and execute the query
-$stid = oci_parse($conn, $sql);
-oci_bind_by_name($stid, ":studentID", $studentIDToUpdate);
-oci_bind_by_name($stid, ":classID", $classIDToUpdate);
-
-if (oci_execute($stid)) {
-    echo json_encode(['status' => 'success']);
+if ($attendanceID > 0) {
+    $stmt = $pdo->prepare(
+        "UPDATE ATTENDANCE
+         SET ATTENDED = 'Y', VERIFICATION_METHOD = 'MANUAL', VERIFIED_AT = :now
+         WHERE ATTENDANCE_ID = :aid AND STUDENT_ID = :studentID AND CLASS_ID = :classID AND ATTENDED = 'N'"
+    );
+    $stmt->execute([
+        ':now' => sams_now(),
+        ':aid' => $attendanceID,
+        ':studentID' => $studentID,
+        ':classID' => $classID,
+    ]);
 } else {
-    $e = oci_error($stid);
-    echo json_encode(['status' => 'error', 'message' => 'Error updating attendance: ' . $e['message']]);
+    $stmt = $pdo->prepare(
+        "UPDATE ATTENDANCE
+         SET ATTENDED = 'Y', VERIFICATION_METHOD = 'MANUAL', VERIFIED_AT = :now
+         WHERE STUDENT_ID = :studentID AND CLASS_ID = :classID AND ATTENDED = 'N'"
+    );
+    $stmt->execute([
+        ':now' => sams_now(),
+        ':studentID' => $studentID,
+        ':classID' => $classID,
+    ]);
 }
 
-// Close the connection
-oci_free_statement($stid);
-oci_close($conn);
-?>
+echo json_encode(['status' => 'success', 'updatedRows' => $stmt->rowCount()]);

@@ -1,81 +1,61 @@
 <?php
-require 'db_config.php';
+require_once 'db_config.php';
+session_start();
+if (empty($_SESSION['AdminID'])) {
+    header('Location: login.php');
+    exit();
+}
 
-// Ensure Student_ID is passed in the URL
-$studentID = isset($_GET['Student_ID']) ? $_GET['Student_ID'] : null;
-if ($studentID === null) {
-    echo "Error: Student ID is missing.";
+$studentID = isset($_GET['Student_ID']) ? (int) $_GET['Student_ID'] : 0;
+if ($studentID <= 0) {
+    echo 'Error: Student ID is missing.';
     exit;
 }
 
-// Get the student data based on Student_ID
-$sqlStud = "SELECT * FROM students WHERE Student_ID = :studentID";
-$stmtStud = oci_parse($conn, $sqlStud);
-oci_bind_by_name($stmtStud, ":studentID", $studentID);
-oci_execute($stmtStud);
+$stmtStud = $pdo->prepare('SELECT * FROM STUDENTS WHERE STUDENT_ID = :studentID');
+$stmtStud->execute([':studentID' => $studentID]);
+$row = $stmtStud->fetch();
 
-$row = oci_fetch_assoc($stmtStud);
-
-// Handle POST requests for updating or deleting student data
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-
-    // Check if the delete button was clicked
-    if (isset($_POST['delete'])) {
-        $sqlDelete = "DELETE FROM students WHERE Student_ID = :studentID";
-        $stmtDelete = oci_parse($conn, $sqlDelete);
-        oci_bind_by_name($stmtDelete, ":studentID", $studentID);
-        
-        if (oci_execute($stmtDelete)) {
-            echo "<script>
-                alert('Student record deleted successfully!');
-                window.location.href = 'admin-manage-student.php';
-              </script>";
-            exit;
-        } else {
-            echo "Error: " . oci_error($stmtDelete);
-        }
-    }
-
-    // Check if required fields are filled and update the student
-    if (!empty($_POST['name']) && !empty($_POST['contactNo']) && !empty($_POST['Email']) && !empty($_POST['dob']) && isset($_POST['gender'])) {
-        $name = $_POST['name'];
-        $contactNo = $_POST['contactNo'];
-        $dob = $_POST['dob'];
-        $Email = $_POST['Email'];
-        $gender = $_POST['gender'];
-
-        // Prepare SQL query using placeholders for update
-        $sqlUpdate = "UPDATE students 
-                      SET STUDENT_NAME = :name, 
-                          STUDENT_CONTACTNO = :contactNo, 
-                          STUDENT_DATEOFBIRTH = TO_DATE(:dob, 'YYYY-MM-DD'), 
-                          STUDENT_EMAIL = :email, 
-                          STUDENT_GENDER = :gender 
-                      WHERE Student_ID = :studentID";
-        $stmtUpdate = oci_parse($conn, $sqlUpdate);
-        oci_bind_by_name($stmtUpdate, ":name", $name);
-        oci_bind_by_name($stmtUpdate, ":dob", $dob);  // Binding the date field correctly
-        oci_bind_by_name($stmtUpdate, ":contactNo", $contactNo);
-        oci_bind_by_name($stmtUpdate, ":email", $Email);
-        oci_bind_by_name($stmtUpdate, ":gender", $gender);
-        oci_bind_by_name($stmtUpdate, ":studentID", $studentID);
-
-        // Execute prepared statement
-        if (oci_execute($stmtUpdate)) {
-            echo "<script>
-                alert('Student record updated successfully!');
-                window.location.href = 'view-student-admin.php?Student_ID=" . $studentID . "';
-              </script>";
-            exit;
-        } else {
-            echo "Error: " . oci_error($stmtUpdate);
-        }
-    }
+if (!$row) {
+    die('Student not found.');
 }
 
-// Close Oracle connection
-oci_free_statement($stmtStud);
-oci_close($conn);
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    if (isset($_POST['delete'])) {
+        $stmtDelete = $pdo->prepare('DELETE FROM STUDENTS WHERE STUDENT_ID = :studentID');
+        $stmtDelete->execute([':studentID' => $studentID]);
+        echo "<script>
+            alert('Student record deleted successfully!');
+            window.location.href = 'admin-manage-student.php';
+          </script>";
+        exit;
+    }
+
+    if (!empty($_POST['name']) && !empty($_POST['contactNo']) && !empty($_POST['Email']) && !empty($_POST['dob']) && isset($_POST['gender'])) {
+        $stmtUpdate = $pdo->prepare(
+            'UPDATE STUDENTS
+             SET STUDENT_NAME = :name,
+                 STUDENT_CONTACTNO = :contactNo,
+                 STUDENT_DATEOFBIRTH = :dob,
+                 STUDENT_EMAIL = :email,
+                 STUDENT_GENDER = :gender
+             WHERE STUDENT_ID = :studentID'
+        );
+        $stmtUpdate->execute([
+            ':name' => trim((string) $_POST['name']),
+            ':contactNo' => trim((string) $_POST['contactNo']),
+            ':dob' => (string) $_POST['dob'],
+            ':email' => trim((string) $_POST['Email']),
+            ':gender' => trim((string) $_POST['gender']),
+            ':studentID' => $studentID,
+        ]);
+        echo "<script>
+            alert('Student record updated successfully!');
+            window.location.href = 'view-student-admin.php?Student_ID=" . $studentID . "';
+          </script>";
+        exit;
+    }
+}
 ?>
 
 

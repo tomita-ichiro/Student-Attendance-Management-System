@@ -1,25 +1,28 @@
 <?php
-require 'db_config.php';
+declare(strict_types=1);
 
-// Fetch admin data (total users)
-$adminQuery = "SELECT COUNT(*) AS total_users FROM administrators";
-$adminResult = oci_parse($conn, $adminQuery);
-oci_execute($adminResult);
-$row = oci_fetch_assoc($adminResult);
-$totalUsers = $row['TOTAL_USERS'];  // Oracle returns column names in uppercase by default
+require_once 'db_config.php';
+session_start();
 
+if (empty($_SESSION['AdminID'])) {
+    header('Location: login.php');
+    exit();
+}
+
+$totalStudents = (int) (($pdo->query('SELECT COUNT(*) AS CNT FROM STUDENTS')->fetch()['CNT']) ?? 0);
+$totalStaff = (int) (($pdo->query('SELECT COUNT(*) AS CNT FROM STAFFS')->fetch()['CNT']) ?? 0);
+$totalClasses = (int) (($pdo->query('SELECT COUNT(*) AS CNT FROM CLASSES')->fetch()['CNT']) ?? 0);
+$totalFaceProfiles = (int) (($pdo->query('SELECT COUNT(DISTINCT STUDENT_ID) AS CNT FROM STUDENT_FACE_PROFILES')->fetch()['CNT']) ?? 0);
 ?>
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8" />
-    <title>Admin Dashboard</title>
+    <title>Admin Dashboard | AI-SAMS</title>
     <link rel="stylesheet" href="css/dashboard-admin-style.css" />
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
 </head>
 <body>
-    <!-- sidebar -->
     <?php require 'sidebar-admin.php'; ?>
 
     <div class="main--content">
@@ -34,13 +37,13 @@ $totalUsers = $row['TOTAL_USERS'];  // Oracle returns column names in uppercase 
         </div>
 
         <div class="card--container">
-            <h3 class="main--title">Menu</h3>
+            <h3 class="main--title">System Summary</h3>
             <div class="card--wrapper">
                 <div class="payment--card light-blue">
                     <div class="card--header">
                         <div class="amount">
-                            <span class="title">User</span>
-                            <span class="card-detail">Total Users: <?php echo $totalUsers; ?></span>
+                            <span class="title">Students &amp; Staff</span>
+                            <span class="card-detail"><?= $totalStudents ?> Students · <?= $totalStaff ?> Staff</span>
                         </div>
                         <i class="fas fa-user icon dark-blue"></i>
                     </div>
@@ -49,7 +52,8 @@ $totalUsers = $row['TOTAL_USERS'];  // Oracle returns column names in uppercase 
                 <div class="payment--card light-purple">
                     <div class="card--header">
                         <div class="amount">
-                            <span class="title">Schedule</span>
+                            <span class="title">Active Classes</span>
+                            <span class="card-detail">Total Classes: <?= $totalClasses ?></span>
                         </div>
                         <i class="fas fa-briefcase icon dark-purple"></i>
                     </div>
@@ -58,20 +62,14 @@ $totalUsers = $row['TOTAL_USERS'];  // Oracle returns column names in uppercase 
                 <div class="payment--card light-red">
                     <div class="card--header">
                         <div class="amount">
-                            <span class="title">Attendance</span>
+                            <span class="title">AI Face Profiles</span>
+                            <span class="card-detail">Enrolled: <?= $totalFaceProfiles ?> / <?= $totalStudents ?></span>
                         </div>
-                        <i class="fas fa-chart-bar icon dark-red"></i>
+                        <i class="fas fa-id-card icon dark-red"></i>
                     </div>
                 </div>
-
             </div>
         </div>
     </div>
 </body>
 </html>
-
-<?php
-// Free Oracle resources and close the connection
-oci_free_statement($adminResult);
-oci_close($conn);
-?>

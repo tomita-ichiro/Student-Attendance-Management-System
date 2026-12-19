@@ -1,11 +1,12 @@
 <?php
-require 'db_config.php';
+require_once 'db_config.php';
+session_start();
+if (empty($_SESSION['AdminID'])) {
+    header('Location: login.php');
+    exit();
+}
 
-// SQL query to fetch student data
-$sqlStud = "SELECT * FROM students ORDER BY Student_ID DESC";
-$stmtStud = oci_parse($conn, $sqlStud);
-oci_execute($stmtStud);
-
+$stmtStud = $pdo->query('SELECT * FROM STUDENTS ORDER BY STUDENT_ID DESC');
 ?>
 
 <!DOCTYPE html>
@@ -50,7 +51,7 @@ oci_execute($stmtStud);
                     <?php
                     // Fetch the rows and display them
                     $index = 1;
-                    while ($row = oci_fetch_assoc($stmtStud)) {
+                    while ($row = $stmtStud->fetch()) {
                         echo "<tr>";
                         echo "<td>" . $index . "</td>";
                         echo "<td>" . htmlspecialchars($row['STUDENT_NAME']) . "</td>";
@@ -70,8 +71,7 @@ oci_execute($stmtStud);
                     }
 
                     // Close Oracle connection
-                    oci_free_statement($stmtStud);
-                    oci_close($conn);
+                    // PDO connection closes automatically
                     ?>
                     </tbody>
                 </table>

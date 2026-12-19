@@ -1,52 +1,31 @@
 <?php
-require 'db_config.php';
+require_once 'db_config.php';
+session_start();
+if (empty($_SESSION['AdminID'])) {
+    header('Location: login.php');
+    exit();
+}
 
-    $limit = 10; // Number of rows to fetch
-    $sqlStud = "SELECT * FROM (SELECT * FROM students ORDER BY Student_ID DESC) WHERE ROWNUM <= :limit";
-    $stmtStud = oci_parse($conn, $sqlStud);
-    oci_bind_by_name($stmtStud, ":limit", $limit);
-    oci_execute($stmtStud);
-
-    if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-        
-        if ($_POST['type'] == "student") {
-            if (!empty($_POST['Email']) && !empty($_POST['password'])) {
-                $name = $_POST['name'];
-                $contactNo = $_POST['contactNo'];
-                $password = $_POST['password'];
-                $Email = $_POST['Email'];
-                $dob = $_POST['dob'];  // This is in 'YYYY-MM-DD' format from the <input type="date"> field
-                $gender = $_POST['gender'];
-    
-                // Prepare SQL query using placeholders
-                // Convert 'YYYY-MM-DD' to the appropriate Oracle Date format
-                $stmt = oci_parse($conn, "INSERT INTO students (student_name, student_email, student_password, student_contactNo, student_DATEOFBIRTH, student_gender) 
-                                          VALUES (:name, :Email, :password, :contactNo, TO_DATE(:dob, 'YYYY-MM-DD'), :gender)");
-                
-                // Bind the values
-                oci_bind_by_name($stmt, ":name", $name);
-                oci_bind_by_name($stmt, ":Email", $Email);
-                oci_bind_by_name($stmt, ":password", $password);
-                oci_bind_by_name($stmt, ":contactNo", $contactNo);
-                oci_bind_by_name($stmt, ":dob", $dob); // Directly bind the date in 'YYYY-MM-DD' format
-                oci_bind_by_name($stmt, ":gender", $gender);
-    
-                // Execute prepared statement
-                if (oci_execute($stmt)) {
-                    header('Location: registeruser-admin.php');
-                    exit;
-                } else {
-                    $e = oci_error($stmt);
-                    echo "Error: " . $e['message'];
-                }
-    
-                // Close statement
-                oci_free_statement($stmt);
-            }
-        }
-        oci_close($conn); // Close connection
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    if (($_POST['type'] ?? '') === 'student' && !empty($_POST['Email']) && !empty($_POST['password'])) {
+        $stmt = $pdo->prepare(
+            'INSERT INTO STUDENTS (STUDENT_NAME, STUDENT_EMAIL, STUDENT_PASSWORD, STUDENT_CONTACTNO, STUDENT_DATEOFBIRTH, STUDENT_GENDER)
+             VALUES (:name, :Email, :password, :contactNo, :dob, :gender)'
+        );
+        $stmt->execute([
+            ':name' => trim((string) ($_POST['name'] ?? '')),
+            ':Email' => trim((string) $_POST['Email']),
+            ':password' => sams_hash_password((string) $_POST['password']),
+            ':contactNo' => trim((string) ($_POST['contactNo'] ?? '')),
+            ':dob' => (string) ($_POST['dob'] ?? null),
+            ':gender' => trim((string) ($_POST['gender'] ?? 'M')),
+        ]);
+        header('Location: registeruser-admin.php');
+        exit;
     }
-    
+}
+
+$stmtStud = $pdo->query('SELECT * FROM STUDENTS ORDER BY STUDENT_ID DESC LIMIT 10');
 ?>
 
 <!DOCTYPE html>
@@ -97,7 +76,7 @@ require 'db_config.php';
                     </thead>
                     <tbody>
                         <?php
-                        while ($row = oci_fetch_assoc($stmtStud)) {
+                        while ($row = $stmtStud->fetch()) {
                             echo "<tr>";
                             echo "<td>" . htmlspecialchars($row['STUDENT_NAME']) . "</td>";
                             echo "<td>" . htmlspecialchars($row['STUDENT_CONTACTNO']) . "</td>";

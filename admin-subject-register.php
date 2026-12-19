@@ -1,53 +1,33 @@
 <?php 
-require 'db_config.php'; // Ensure proper connection
+require_once 'db_config.php';
+session_start();
+if (empty($_SESSION['AdminID'])) {
+    header('Location: login.php');
+    exit();
+}
 
-// Handle POST request to register a new class
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    // Check if all required fields are set
     if (isset($_POST['subject_name'], $_POST['subject_description'], $_POST['subject_LOC'], $_POST['subject_difficulty'])) {
-        
-        $subject_name = $_POST['subject_name'];
-        $subject_description = $_POST['subject_description'];
-        $subject_LOC = $_POST['subject_LOC'];
-        $subject_difficulty = $_POST['subject_difficulty'];
- 
+        $stmtInsert = $pdo->prepare(
+            'INSERT INTO SUBJECTS (SUBJECT_NAME, SUBJECT_DESCRIPTION, SUBJECT_LISTOFCONTENT, SUBJECT_DIFFICULTY)
+             VALUES (:subject_name, :subject_description, :subject_LOC, :subject_difficulty)'
+        );
+        $stmtInsert->execute([
+            ':subject_name' => trim((string) $_POST['subject_name']),
+            ':subject_description' => trim((string) $_POST['subject_description']),
+            ':subject_LOC' => trim((string) $_POST['subject_LOC']),
+            ':subject_difficulty' => trim((string) $_POST['subject_difficulty']),
+        ]);
 
-
-        // SQL query to insert data into 'classes' table
-        $sqlInsert = "INSERT INTO SUBJECTS (SUBJECT_NAME, SUBJECT_DESCRIPTION, SUBJECT_LISTOFCONTENT, SUBJECT_DIFFICULTY)
-                      VALUES (:subject_name, :subject_description, :subject_LOC, :subject_difficulty)";
-        
-        $stmtInsert = oci_parse($conn, $sqlInsert);
-        
-        // Bind the input values to the SQL query
-        oci_bind_by_name($stmtInsert, ":subject_name", $subject_name);
-        oci_bind_by_name($stmtInsert, ":subject_description", $subject_description);
-        oci_bind_by_name($stmtInsert, ":subject_LOC", $subject_LOC);
-        oci_bind_by_name($stmtInsert, ":subject_difficulty", $subject_difficulty);
-
-        // Execute the query
-        if (oci_execute($stmtInsert)) {
-            echo "<script>
-                    alert('Subjects registered successfully!');
-                    window.location.href = 'admin-subject-register.php'; 
-                  </script>";
-        } else {
-            echo "Error: " . oci_error($stmtInsert);
-        }
+        echo "<script>
+                alert('Subject registered successfully!');
+                window.location.href = 'admin-subject-register.php';
+              </script>";
+        exit;
     }
 }
 
-// Fetch all classes for display
-$sqlSelect = "SELECT * FROM subjects";
-$stmtSelect = oci_parse($conn, $sqlSelect);
-
-// Execute the query and check for errors
-if (!oci_execute($stmtSelect)) {
-    $error = oci_error($stmtSelect);
-    echo "Error executing query: " . $error['message'];
-    exit;
-}
-
+$stmtSelect = $pdo->query('SELECT * FROM SUBJECTS ORDER BY SUBJECT_ID DESC');
 ?>
 
 <!DOCTYPE html>
@@ -115,7 +95,7 @@ if (!oci_execute($stmtSelect)) {
                     <?php
                     // Ensure the resource is valid before fetching rows
                     if ($stmtSelect) {
-                        while ($row = oci_fetch_assoc($stmtSelect)) {
+                        while ($row = $stmtSelect->fetch()) {
                             echo "<tr>
                                 <td>" . htmlspecialchars($row['SUBJECT_ID']) . "</td>
                                 <td>" . htmlspecialchars($row['SUBJECT_NAME']) . "</td>

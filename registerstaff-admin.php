@@ -1,84 +1,57 @@
 <?php
-require 'db_config.php';
+require_once 'db_config.php';
+session_start();
+if (empty($_SESSION['AdminID'])) {
+    header('Location: login.php');
+    exit();
+}
 
-// Handle form submission for staff registration
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    if ($_POST['type'] == "staff" || $_POST['type'] == "teacher") {
+    if (($_POST['type'] ?? '') === 'staff' || ($_POST['type'] ?? '') === 'teacher') {
         if (!empty($_POST['name']) && !empty($_POST['contactNo']) && !empty($_POST['email']) && !empty($_POST['password'])) {
-            // Get values from the form
-            $name = $_POST['name'];
-            $contactNo = $_POST['contactNo'];
-            $email = $_POST['email'];
-            $password = $_POST['password'];
-            $dob = $_POST['dob'];  // Date of Birth
-            $position = $_POST['position']; // Staff Position
-            $salary = $_POST['salary'];  // Staff Salary
-            $qualification = $_POST['qualification']; // Staff Qualification
-            $hireDate = $_POST['hireDate']; // Staff Hire Date
+            $stmtStaff = $pdo->prepare(
+                'INSERT INTO STAFFS (STAFF_NAME, STAFF_EMAIL, STAFF_PASSWORD, STAFF_CONTACTNO, STAFF_DATEOFBIRTH, STAFF_POSITION, STAFF_SALARY, STAFF_QUALIFICATION, STAFF_HIREDATE)
+                 VALUES (:name, :email, :password, :contactNo, :dob, :position, :salary, :qualification, :hireDate)'
+            );
+            $stmtStaff->execute([
+                ':name' => trim((string) $_POST['name']),
+                ':email' => trim((string) $_POST['email']),
+                ':password' => sams_hash_password((string) $_POST['password']),
+                ':contactNo' => trim((string) $_POST['contactNo']),
+                ':dob' => (string) ($_POST['dob'] ?? null),
+                ':position' => trim((string) ($_POST['position'] ?? 'Staff')),
+                ':salary' => (float) ($_POST['salary'] ?? 0),
+                ':qualification' => trim((string) ($_POST['qualification'] ?? '')),
+                ':hireDate' => (string) ($_POST['hireDate'] ?? date('Y-m-d')),
+            ]);
 
-            // Insert staff into STAFF table
-            $stmtStaff = oci_parse($conn, "INSERT INTO staffs (STAFF_NAME, STAFF_EMAIL, STAFF_PASSWORD, STAFF_CONTACTNO, STAFF_DATEOFBIRTH, STAFF_POSITION, STAFF_SALARY, STAFF_QUALIFICATION, STAFF_HIREDATE) 
-                                          VALUES (:name, :email, :password, :contactNo, TO_DATE(:dob, 'YYYY-MM-DD'), :position, :salary, :qualification, TO_DATE(:hireDate, 'YYYY-MM-DD'))
-                                          RETURNING STAFF_ID INTO :staffId");
+            $staffId = (int) $pdo->lastInsertId();
 
-            // Bind values
-            oci_bind_by_name($stmtStaff, ":name", $name);
-            oci_bind_by_name($stmtStaff, ":email", $email);
-            oci_bind_by_name($stmtStaff, ":password", $password);
-            oci_bind_by_name($stmtStaff, ":contactNo", $contactNo);
-            oci_bind_by_name($stmtStaff, ":dob", $dob);
-            oci_bind_by_name($stmtStaff, ":position", $position);
-            oci_bind_by_name($stmtStaff, ":salary", $salary);
-            oci_bind_by_name($stmtStaff, ":qualification", $qualification);
-            oci_bind_by_name($stmtStaff, ":hireDate", $hireDate);
-
-            // Bind the staff ID to capture it
-            $staffId = null;
-            oci_bind_by_name($stmtStaff, ":staffId", $staffId, 32);
-
-            if (oci_execute($stmtStaff)) {
-                // Successfully inserted staff, now handle teacher data if type is teacher
-                if ($_POST['type'] == "teacher") {
-                    // Ensure teacher-specific fields are provided
-                    $specialization = $_POST['specialization'] ?? null;
-                    $achievement = $_POST['achievement'] ?? null;
-                    $status = $_POST['status'] ?? null;
-
-                    // Debugging: Check if teacher-specific fields are set
-                    if (empty($specialization) || empty($achievement) || empty($status)) {
-                        echo "Teacher-specific fields are missing. Please ensure that all fields are filled.";
-                    } else {
-                        // Insert into teacher table
-                        $stmtTeacher = oci_parse($conn, "INSERT INTO teachers (STAFF_ID, TEACHER_SPECIALIZATION, TEACHER_ACHIEVEMENT, TEACHER_STATUS) 
-                                                         VALUES (:staffId, :specialization, :achievement, :status)");
-
-                        oci_bind_by_name($stmtTeacher, ":staffId", $staffId);
-                        oci_bind_by_name($stmtTeacher, ":specialization", $specialization);
-                        oci_bind_by_name($stmtTeacher, ":achievement", $achievement);
-                        oci_bind_by_name($stmtTeacher, ":status", $status);
-
-                        if (oci_execute($stmtTeacher)) {
-                            // Successfully inserted teacher data
-                            oci_free_statement($stmtTeacher);
-                        } else {
-                            $e = oci_error($stmtTeacher);
-                            echo "Teacher Insert Error: " . $e['message'];
-                        }
-                    }
-                }
-                // Redirect after successful registration
-              header('Location: registerstaff-admin.php');
-                exit;
+            if ($_POST['type'] === 'teacher') {
+                $stmtTeacher = $pdo->prepare(
+                    'INSERT INTO TEACHERS (STAFF_ID, TEACHER_SPECIALIZATION, TEACHER_ACHIEVEMENT, TEACHER_STATUS)
+                     VALUES (:staffId, :specialization, :achievement, :status)'
+                );
+                $stmtTeacher->execute([
+                    ':staffId' => $staffId,
+                    ':specialization' => trim((string) ($_POST['specialization'] ?? 'General')),
+                    ':achievement' => trim((string) ($_POST['achievement'] ?? '')),
+                    ':status' => trim((string) ($_POST['status'] ?? 'Active')),
+                ]);
             } else {
-                $e = oci_error($stmtStaff);
-                echo "Error: " . $e['message'];
+                $stmtAdmin = $pdo->prepare(
+                    'INSERT INTO ADMINISTRATORS (STAFF_ID, ADMIN_ROLE) VALUES (:staffId, :role)'
+                );
+                $stmtAdmin->execute([
+                    ':staffId' => $staffId,
+                    ':role' => trim((string) ($_POST['position'] ?? 'Staff Admin')),
+                ]);
             }
 
-            // Close statement
-            oci_free_statement($stmtStaff);
+            header('Location: registerstaff-admin.php');
+            exit;
         }
     }
-    oci_close($conn); // Close connection
 }
 ?>
 

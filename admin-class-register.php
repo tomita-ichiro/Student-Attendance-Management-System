@@ -1,63 +1,41 @@
 <?php 
-require 'db_config.php'; // Ensure proper connection
+require_once 'db_config.php';
+session_start();
+if (empty($_SESSION['AdminID'])) {
+    header('Location: login.php');
+    exit();
+}
 
 // Handle POST request to register a new class
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    // Check if all required fields are set
     if (isset($_POST['class_name'], $_POST['class_duration'], $_POST['class_capacity'], $_POST['class_starttime'], $_POST['class_endtime'], $_POST['class_platform'], $_POST['subject_id'], $_POST['teacher_id'])) {
-        
-        $class_name = $_POST['class_name'];
-        $class_duration = $_POST['class_duration'];
-        $class_capacity = $_POST['class_capacity'];
-        $class_starttime = $_POST['class_starttime'];
-        $class_endtime = $_POST['class_endtime'];
-        $class_platform = $_POST['class_platform'];
-        $subject_id = $_POST['subject_id'];
-        $teacher_id = $_POST['teacher_id'];
+        $class_starttime = date('Y-m-d H:i:s', strtotime((string) $_POST['class_starttime']));
+        $class_endtime = date('Y-m-d H:i:s', strtotime((string) $_POST['class_endtime']));
 
-        // Convert start and end time to Oracle's DATE format
-        $class_starttime = date("Y-m-d H:i:s", strtotime($class_starttime)); // Format: YYYY-MM-DD HH:MM:SS
-        $class_endtime = date("Y-m-d H:i:s", strtotime($class_endtime));     // Format: YYYY-MM-DD HH:MM:SS
+        $stmtInsert = $pdo->prepare(
+            'INSERT INTO CLASSES (CLASS_NAME, CLASS_DURATION, CLASS_CAPACITY, CLASS_STARTTIME, CLASS_ENDTIME, CLASS_PLATFORM, SUBJECT_ID, TEACHER_ID)
+             VALUES (:class_name, :class_duration, :class_capacity, :class_starttime, :class_endtime, :class_platform, :subject_id, :teacher_id)'
+        );
+        $stmtInsert->execute([
+            ':class_name' => trim((string) $_POST['class_name']),
+            ':class_duration' => trim((string) $_POST['class_duration']),
+            ':class_capacity' => (int) $_POST['class_capacity'],
+            ':class_starttime' => $class_starttime,
+            ':class_endtime' => $class_endtime,
+            ':class_platform' => trim((string) $_POST['class_platform']),
+            ':subject_id' => (int) $_POST['subject_id'],
+            ':teacher_id' => (int) $_POST['teacher_id'],
+        ]);
 
-        // SQL query to insert data into 'classes' table
-        $sqlInsert = "INSERT INTO classes (CLASS_NAME, CLASS_DURATION, CLASS_CAPACITY, CLASS_STARTTIME, CLASS_ENDTIME, CLASS_PLATFORM, SUBJECT_ID, TEACHER_ID)
-                      VALUES (:class_name, :class_duration, :class_capacity, TO_DATE(:class_starttime, 'YYYY-MM-DD HH24:MI:SS'), TO_DATE(:class_endtime, 'YYYY-MM-DD HH24:MI:SS'), :class_platform, :subject_id, :teacher_id)";
-        
-        $stmtInsert = oci_parse($conn, $sqlInsert);
-        
-        // Bind the input values to the SQL query
-        oci_bind_by_name($stmtInsert, ":class_name", $class_name);
-        oci_bind_by_name($stmtInsert, ":class_duration", $class_duration);
-        oci_bind_by_name($stmtInsert, ":class_capacity", $class_capacity);
-        oci_bind_by_name($stmtInsert, ":class_starttime", $class_starttime);
-        oci_bind_by_name($stmtInsert, ":class_endtime", $class_endtime);
-        oci_bind_by_name($stmtInsert, ":class_platform", $class_platform);
-        oci_bind_by_name($stmtInsert, ":subject_id", $subject_id);
-        oci_bind_by_name($stmtInsert, ":teacher_id", $teacher_id);
-
-        // Execute the query
-        if (oci_execute($stmtInsert)) {
-            echo "<script>
-                    alert('Class registered successfully!');
-                    window.location.href = 'admin-class-register.php'; 
-                  </script>";
-        } else {
-            echo "Error: " . oci_error($stmtInsert);
-        }
+        echo "<script>
+                alert('Class registered successfully!');
+                window.location.href = 'admin-class-register.php';
+              </script>";
+        exit;
     }
 }
 
-// Fetch all classes for display
-$sqlSelect = "SELECT * FROM classes";
-$stmtSelect = oci_parse($conn, $sqlSelect);
-
-// Execute the query and check for errors
-if (!oci_execute($stmtSelect)) {
-    $error = oci_error($stmtSelect);
-    echo "Error executing query: " . $error['message'];
-    exit;
-}
-
+$stmtSelect = $pdo->query('SELECT * FROM CLASSES ORDER BY CLASS_ID DESC');
 ?>
 
 <!DOCTYPE html>
@@ -151,7 +129,7 @@ if (!oci_execute($stmtSelect)) {
                     <?php
                     // Ensure the resource is valid before fetching rows
                     if ($stmtSelect) {
-                        while ($row = oci_fetch_assoc($stmtSelect)) {
+                        while ($row = $stmtSelect->fetch()) {
                             echo "<tr>
                                 <td>" . htmlspecialchars($row['CLASS_NAME']) . "</td>
                                 <td>" . htmlspecialchars($row['CLASS_DURATION']) . "</td>

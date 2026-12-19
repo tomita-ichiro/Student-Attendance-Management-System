@@ -1,0 +1,32 @@
+# Environment & secrets
+.env
+.env.local
+
+# Local demo database & temporary uploads
+storage/*.sqlite
+storage/*.sqlite-journal
+storage/*.sqlite-wal
+storage/*.db
+*.pkl
+
+# Python AI service virtualenvs & downloaded model weights
+.venv/
+ai_service/.venv/
+ai_service/__pycache__/
+ai_service/tests/__pycache__/
+ai_service/models/*.onnx
+.pytest_cache/
+__pycache__/
+*.pyc
+
+# Local face datasets (never commit personal biometric photos)
+dataset/
+Dataset/
+faces/
+uploads/
+
+# IDE & OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

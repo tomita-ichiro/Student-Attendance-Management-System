@@ -1,7 +1,11 @@
 <?php
-require 'db_config.php';
+require_once 'db_config.php';
+session_start();
+if (empty($_SESSION['AdminID'])) {
+    header('Location: login.php');
+    exit();
+}
 
-// SQL query to fetch staff data (excluding teachers)
 $sqlStaff = "SELECT 
                 s.STAFF_NAME, 
                 s.STAFF_CONTACTNO, 
@@ -9,14 +13,12 @@ $sqlStaff = "SELECT
                 s.STAFF_POSITION, 
                 s.STAFF_HIREDATE, 
                 s.STAFF_ID
-             FROM staffs s 
-             LEFT JOIN teachers t ON s.STAFF_ID = t.STAFF_ID
+             FROM STAFFS s 
+             LEFT JOIN TEACHERS t ON s.STAFF_ID = t.STAFF_ID
              WHERE t.STAFF_ID IS NULL 
              ORDER BY s.STAFF_ID DESC";
-$stmtStaff = oci_parse($conn, $sqlStaff);
-oci_execute($stmtStaff);
+$stmtStaff = $pdo->query($sqlStaff);
 
-// SQL query to fetch teacher data by joining the staffs and teacher tables
 $sqlTeacher = "SELECT 
                     s.STAFF_NAME, 
                     s.STAFF_CONTACTNO, 
@@ -27,11 +29,10 @@ $sqlTeacher = "SELECT
                     t.TEACHER_ACHIEVEMENT, 
                     t.TEACHER_STATUS, 
                     s.STAFF_ID 
-                FROM staffs s 
-                JOIN teachers t ON s.STAFF_ID = t.STAFF_ID 
+                FROM STAFFS s 
+                JOIN TEACHERS t ON s.STAFF_ID = t.STAFF_ID 
                 ORDER BY s.STAFF_ID DESC";
-$stmtTeacher = oci_parse($conn, $sqlTeacher);
-oci_execute($stmtTeacher);
+$stmtTeacher = $pdo->query($sqlTeacher);
 ?>
 
 <!DOCTYPE html>
@@ -77,7 +78,7 @@ oci_execute($stmtTeacher);
                     <?php
                     // Fetch the rows and display them for staff
                     $index = 1;
-                    while ($row = oci_fetch_assoc($stmtStaff)) {
+                    while ($row = $stmtStaff->fetch()) {
                         echo "<tr>";
                         echo "<td>" . $index . "</td>";
                         echo "<td>" . htmlspecialchars($row['STAFF_NAME']) . "</td>";
@@ -96,7 +97,7 @@ oci_execute($stmtTeacher);
                     }
 
                     // Close the staff query
-                    oci_free_statement($stmtStaff);
+                    // Staff query complete
                     ?>
                     </tbody>
                 </table>
@@ -126,7 +127,7 @@ oci_execute($stmtTeacher);
                     <?php
                     // Fetch the rows and display them for teachers
                     $index = 1;
-                    while ($row = oci_fetch_assoc($stmtTeacher)) {
+                    while ($row = $stmtTeacher->fetch()) {
                         echo "<tr>";
                         echo "<td>" . $index . "</td>";
                         echo "<td>" . htmlspecialchars($row['STAFF_NAME']) . "</td>";
@@ -148,7 +149,7 @@ oci_execute($stmtTeacher);
                     }
 
                     // Close the teacher query
-                    oci_free_statement($stmtTeacher);
+                    // Teacher query complete
                     ?>
                     </tbody>
                 </table>
