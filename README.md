@@ -194,3 +194,10 @@ python -m pytest -v ai_service/tests
 
 - **No Personal Biometric Photos Committed:** Only numeric 128-D embeddings are stored at runtime in local SQLite/MySQL tables; `.gitignore` explicitly blocks local datasets, `.sqlite` files, `.pkl` dumps, `.env` files, and downloaded ONNX weights.
 - **No Hardcoded Production Secrets:** Database and API credentials load from environment variables / `.env` (see `.env.example`), and all demo accounts use synthetic placeholder identities with bcrypt password hashes.
+
+---
+
+## License
+
+**All Rights Reserved.** This repository is a public portfolio fork of a UiTM academic team project; the original upstream repository carries no open-source license, so original team contributions remain under their respective authors' copyright.
+
