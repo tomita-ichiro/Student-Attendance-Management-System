@@ -8,6 +8,19 @@
 
 A full-stack **Student Attendance Management System (AI-SAMS)** with an end-to-end **biometric face recognition attendance pipeline**, role-based portals (**Admin**, **Teacher**, **Student**), dual-mode **SQLite / MySQL PDO** persistence, and automated PHP + Python verification tests.
 
+## Live Application Screenshots
+
+| AI Face Recognition Scanner (Live Roster + Audit Feed) | Student 128-D Face Profile Enrollment |
+| :---: | :---: |
+| ![AI-SAMS Face Recognition Attendance Scanner](docs/screenshots/face-scanner.png) | ![AI-SAMS Student Face Profile Enrollment](docs/screenshots/face-enroll.png) |
+
+<details>
+<summary>View Teacher Dashboard screenshot</summary>
+
+![AI-SAMS Teacher Dashboard](docs/screenshots/teacher-dashboard.png)
+
+</details>
+
 ---
 
 ## Project Origin & Engineering Ownership
